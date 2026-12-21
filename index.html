@@ -993,7 +993,7 @@ input,textarea,select,[contenteditable="true"],.allow-copy,a[href^="tel:"],a[hre
   <div class="ap-main reveal">
     <div class="ap-stage" id="apStage" tabindex="0" role="group" aria-roledescription="3D-visning" aria-label="Produkt i 3D – dra för att vrida, piltangenter för att byta produkt">
       <canvas id="apCanvas" aria-hidden="true"></canvas>
-      <img class="ap-fallback" id="apFallback" src="img/ap/roda-250.webp" alt="" width="562" height="805" loading="lazy">
+      <img class="ap-fallback" id="apFallback" src="img/ap/roda-250.webp?v=2" alt="" width="562" height="805" loading="lazy">
       <div class="ap-count" id="apCount" aria-hidden="true">01 / 08</div>
       <p class="ap-hint" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 12h8M5 9l-3 3 3 3M19 9l3 3-3 3"/></svg>Dra för att vrida</p>
       <div class="ap-arrows">
@@ -1873,7 +1873,7 @@ input,textarea,select,[contenteditable="true"],.allow-copy,a[href^="tel:"],a[hre
     const list = () => AP.filter(p => group === 'all' || p.g === group);
 
     filt.innerHTML = GROUPS.map(([k, n]) => `<button type="button" role="tab" data-g="${k}" aria-selected="${k === 'all'}">${n}<small>${k === 'all' ? AP.length : AP.filter(p => p.g === k).length}</small></button>`).join('');
-    rail.innerHTML = AP.map(p => `<button type="button" class="ap-thumb" data-id="${p.id}" aria-label="Visa ${esc(p.name)}"><img src="img/ap/${p.v[0].sku}.webp" alt="" loading="lazy" width="200" height="200"><span>${esc(p.name)}</span></button>`).join('');
+    rail.innerHTML = AP.map(p => `<button type="button" class="ap-thumb" data-id="${p.id}" aria-label="Visa ${esc(p.name)}"><img src="img/ap/${p.v[0].sku}.webp?v=2" alt="" loading="lazy" width="200" height="200"><span>${esc(p.name)}</span></button>`).join('');
 
     function show(newIdx, newVi = 0, dir = 1) {
       const L = list(); idx = (newIdx + L.length) % L.length; vi = newVi;
@@ -1895,7 +1895,7 @@ input,textarea,select,[contenteditable="true"],.allow-copy,a[href^="tel:"],a[hre
         info.classList.remove('swap');
       }, 180);
       $('#apCount').textContent = String(idx + 1).padStart(2, '0') + ' / ' + String(L.length).padStart(2, '0');
-      const fb = $('#apFallback'); fb.src = `img/ap/${v.sku}.webp`; fb.alt = p.name + ' ' + v.net;
+      const fb = $('#apFallback'); fb.src = `img/ap/${v.sku}.webp?v=2`; fb.alt = p.name + ' ' + v.net;
       stage.setAttribute('aria-label', `${p.name} ${v.net} i 3D – dra för att vrida, piltangenter för att byta produkt`);
       $$('.ap-thumb', rail).forEach(t => {
         const on = t.dataset.id === p.id; t.setAttribute('aria-current', String(on));
@@ -1943,7 +1943,7 @@ input,textarea,select,[contenteditable="true"],.allow-copy,a[href^="tel:"],a[hre
       const n = cart.reduce((s, x) => s + x.q, 0);
       $('#apListSum').textContent = n ? `${n} ${n === 1 ? 'förpackning' : 'förpackningar'}` : 'Tom';
       $('#apListEmpty').hidden = n > 0; $('#apListActions').hidden = n === 0;
-      $('#apListItems').innerHTML = cart.map(x => { const { p, v } = find(x.sku); return `<li data-sku="${x.sku}"><img src="img/ap/${x.sku}.webp" alt="" width="40" height="40" loading="lazy"><span class="t">${esc(p.name)}<small>${v.net} · ${isBig(v) ? 'Storkök' : 'Butik'}</small></span><span class="ap-q"><button type="button" data-d="-1" aria-label="Färre ${esc(p.name)}">−</button><output>${x.q}</output><button type="button" data-d="1" aria-label="Fler ${esc(p.name)}">+</button></span></li>`; }).join('');
+      $('#apListItems').innerHTML = cart.map(x => { const { p, v } = find(x.sku); return `<li data-sku="${x.sku}"><img src="img/ap/${x.sku}.webp?v=2" alt="" width="40" height="40" loading="lazy"><span class="t">${esc(p.name)}<small>${v.net} · ${isBig(v) ? 'Storkök' : 'Butik'}</small></span><span class="ap-q"><button type="button" data-d="-1" aria-label="Färre ${esc(p.name)}">−</button><output>${x.q}</output><button type="button" data-d="1" aria-label="Fler ${esc(p.name)}">+</button></span></li>`; }).join('');
       $('#apMail').href = `mailto:order@minella.se?subject=${encodeURIComponent('Förfrågan plockmat via minella.se')}&body=${encodeURIComponent(cartText() + '\n\n')}`;
     }
     $('#apAdd').addEventListener('click', () => {
@@ -2741,7 +2741,7 @@ async function boot() {
   const loader = new THREE.TextureLoader();
   const cache = new Map();
   const loadImg = sku => cache.get(sku) || (cache.set(sku, new Promise(res => {
-    loader.load(`img/ap/${sku}.webp`, t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = maxAniso; res(t); }, undefined, () => res(null));
+    loader.load(`img/ap/${sku}.webp?v=2`, t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = maxAniso; res(t); }, undefined, () => res(null));
   })), cache.get(sku));
 
   function avg(img, y0 = 0, y1 = 1) {
@@ -3005,12 +3005,12 @@ async function boot() {
     g.userData.swing = true; return g;
   }
   // Blender-flaska: glas, olja, räfflat lock och etikett som egna delar
-  const herbP = new Promise(res => new THREE.TextureLoader().load('img/ap/oil-basilika.webp', tx => { tx.colorSpace = THREE.SRGBColorSpace; tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.anisotropy = maxAniso; res(tx); }, undefined, () => res(null)));
+  const herbP = new Promise(res => new THREE.TextureLoader().load('img/ap/oil-basilika.webp?v=2', tx => { tx.colorSpace = THREE.SRGBColorSpace; tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.anisotropy = maxAniso; res(tx); }, undefined, () => res(null)));
   // Skarp etikett för basilikaflaskan: fotots olja och basilikablad behålls, logotyp och text ritas om skarpt
   // med exakt samma ord, placering och färger som på Minellas produktfoto (1125.jpg).
   const loadPlain = src => new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
   async function crispBasil(img) {
-    const [logo, tile] = await Promise.all([loadPlain('img/logo.png'), loadPlain('img/ap/oil-basilika.webp')]);
+    const [logo, tile] = await Promise.all([loadPlain('img/logo.png'), loadPlain('img/ap/oil-basilika.webp?v=2')]);
     try { await document.fonts.load('700 60px "PT Sans Narrow"'); } catch (e) {}
     // Genomskinlig etikett: bara tryck (logotyp, text, basilikablad) – oljan i flaskan syns runt omkring, inga skarvar
     const K = 2, c = document.createElement('canvas'); c.width = img.width * K; c.height = img.height * K;
