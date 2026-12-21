@@ -2242,7 +2242,6 @@ async function init() {
   const matLeafTop = new THREE.MeshPhysicalMaterial({ map: leafTopMap, alphaTest: 0.5, roughness: 0.42, metalness: 0, clearcoat: 0.45, clearcoatRoughness: 0.35, side: THREE.FrontSide });
   const matLeafBot = new THREE.MeshPhysicalMaterial({ map: leafBotMap, alphaTest: 0.5, roughness: 0.75, metalness: 0, sheen: 0.6, sheenRoughness: 0.5, sheenColor: new THREE.Color(0xe8eedc), side: THREE.BackSide });
   const matOil = new THREE.MeshPhysicalMaterial({ color: 0xf2b519, roughness: 0.03, metalness: 0, transmission: 0.6, thickness: 1.0, ior: 1.47, clearcoat: 1, clearcoatRoughness: 0.02, specularIntensity: 1, emissive: 0x5a3a00, emissiveIntensity: 0.35, attenuationColor: new THREE.Color(0xc98a00), attenuationDistance: 0.8, iridescence: 0.12 });
-  const matPimento = new THREE.MeshPhysicalMaterial({ color: 0xc42a1c, roughness: 0.45, clearcoat: 0.4, sheen: 0.3, sheenColor: new THREE.Color(0xff8a6a) });
   scene.add(new THREE.HemisphereLight(0xfff4d6, 0x1f4b27, 0.6));
 
   // ----- geometrier -----
@@ -2441,14 +2440,15 @@ async function init() {
   // även med lutning, gungning och musens extra lutning; avståndet till glaset är ≥ 0.15 i alla lägen.
   const items = [];
   const rnd = (a, b) => a + Math.random() * (b - a);
-  const pimGeo = new THREE.SphereGeometry(0.28, 24, 16);
+  const stemGeo = new THREE.SphereGeometry(0.07, 12, 8); stemGeo.scale(1, 0.45, 1);
+  const matStem = new THREE.MeshStandardMaterial({ color: 0x4a3a1c, roughness: 0.8 });
   function makeOlive(type) {
     if (type === 'k') return new THREE.Mesh(oliveGeo, matKalamon);
     const g = new THREE.Group();
     g.add(new THREE.Mesh((GM && GM.OliveG) || oliveGeo, matGreen));
-    const pim = new THREE.Mesh((GM && GM.Pimento) || pimGeo, matPimento);
-    if (!(GM && GM.Pimento)) { pim.position.y = 0.93; pim.scale.set(0.9, 0.38, 0.9); }
-    g.add(pim);
+    // hel oljeoliv (ingen fyllning) med liten skaftfäste-prick i toppen
+    const stem = new THREE.Mesh(stemGeo, matStem);
+    stem.position.y = 0.985; g.add(stem);
     return g;
   }
   function makeLeaf() { const g = new THREE.Group(); g.add(new THREE.Mesh(leafGeo, matLeafTop), new THREE.Mesh(leafGeo, matLeafBot)); return g; }
