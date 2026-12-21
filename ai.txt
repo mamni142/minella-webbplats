@@ -1,0 +1,3 @@
+# Mini Ellada AB / Minella – innehåll, bilder och 3D-modeller får inte användas för AI-träning eller AI-generering.
+User-Agent: *
+Disallow: /
