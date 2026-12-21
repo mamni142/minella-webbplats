@@ -796,10 +796,11 @@ input,textarea,select,[contenteditable="true"],.allow-copy,a[href^="tel:"],a[hre
 .draft-tag{position:fixed;left:14px;bottom:14px;z-index:9000;pointer-events:none;padding:6px 12px;border-radius:999px;font:600 .66rem/1 var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--ink);background:rgba(251,184,5,.92);box-shadow:0 6px 18px -8px rgba(0,0,0,.45)}
 
 /* Flaskan syns direkt som bild och tonas sedan över i den levande 3D-flaskan */
-.hero-poster{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none;-webkit-mask-image:radial-gradient(ellipse closest-side,#000 88%,transparent 100%);mask-image:radial-gradient(ellipse closest-side,#000 88%,transparent 100%);transform-origin:50% 60%;animation:posterIn 1.3s cubic-bezier(.16,.84,.24,1) both,posterFloat 7s 1.3s ease-in-out infinite;transition:opacity .6s ease}
+.hero-poster{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none;-webkit-mask-image:radial-gradient(ellipse closest-side,#000 88%,transparent 100%);mask-image:radial-gradient(ellipse closest-side,#000 88%,transparent 100%);transform-origin:50% 60%;animation:posterIn 1.3s cubic-bezier(.16,.84,.24,1) backwards,posterFloat 7s 1.3s ease-in-out infinite;transition:opacity .6s ease}
 @keyframes posterIn{from{opacity:0;transform:translateY(14%) scale(.9) rotate(-4deg);filter:blur(6px)}to{opacity:1;transform:none;filter:none}}
 @keyframes posterFloat{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-1.6%) rotate(.8deg)}}
-.hero-visual.live .hero-poster{opacity:0}
+.hero-visual.live .hero-poster{opacity:0;animation:posterFloat 7s ease-in-out infinite}
+.hero-visual.done .hero-poster{visibility:hidden;animation:none}
 #scene{transition:opacity .9s ease}
 @media (prefers-reduced-motion:reduce){.hero-poster{animation:none}}
 </style>
@@ -2641,12 +2642,18 @@ async function init() {
   // (vissa grafikdrivrutiner blir aldrig klara med compileAsync – efter 1,2 s startar vi ändå)
   try { if (renderer.compileAsync) await Promise.race([renderer.compileAsync(scene, camera), new Promise(r => setTimeout(r, 1200))]); } catch (e) {}
   // Låt bildens entré bli klar först, sedan tar 3D-flaskan över med sitt varv och oliverna poppar ut
-  if (POSTER && !reduced) await new Promise(r => setTimeout(r, Math.max(0, 1250 - performance.now())));
+  if (POSTER && !reduced) await new Promise(res => {
+    // vänta tills bildens entré verkligen är klar (bilden kan ha laddats sent), högst 3 s
+    const a = posterImg.getAnimations ? posterImg.getAnimations().find(x => x.animationName === 'posterIn') : null;
+    if (!a || a.playState === 'finished') return res();
+    a.finished.then(res, res); setTimeout(res, 3000);
+  });
   started = true;
   loop();
   requestAnimationFrame(() => requestAnimationFrame(() => {
     canvas.classList.add('ready');
     canvas.parentElement.classList.add('live');
+    setTimeout(() => canvas.parentElement.classList.add('done'), 900);   // bilden helt borta när 3D tagit över
   }));
   if (CAPTURE) { window.__heroFrame = () => { visible = true; started = true; loop(); }; window.__heroCapture = () => { window.__heroFrame(); return canvas.toDataURL('image/png'); }; }
 }
