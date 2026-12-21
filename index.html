@@ -795,10 +795,10 @@ input,textarea,select,[contenteditable="true"],.allow-copy,a[href^="tel:"],a[hre
 </style>
 <!-- 3D-motorn (three.js r170, MIT-licens) ligger i sajten själv – inget laddas från externa servrar -->
 <link rel="preload" href="img/hero-poster.webp" as="image" fetchpriority="high">
-<link rel="modulepreload" href="vendor/three/build/three.module.min.js">
-<link rel="modulepreload" href="vendor/three/examples/jsm/loaders/GLTFLoader.js">
-<link rel="modulepreload" href="vendor/three/examples/jsm/utils/BufferGeometryUtils.js">
-<link rel="modulepreload" href="vendor/three/examples/jsm/environments/RoomEnvironment.js">
+<link rel="modulepreload" href="vendor/three-r170/build/three.module.min.js">
+<link rel="modulepreload" href="vendor/three-r170/examples/jsm/loaders/GLTFLoader.js">
+<link rel="modulepreload" href="vendor/three-r170/examples/jsm/utils/BufferGeometryUtils.js">
+<link rel="modulepreload" href="vendor/three-r170/examples/jsm/environments/RoomEnvironment.js">
 <link rel="preload" href="models/hero.glb" as="fetch" crossorigin>
 <script>
 /* Felsökning: lägg till ?diag i adressen för att se 3D-status (WebGL, grafikkort, laddning, fel) */
@@ -825,12 +825,7 @@ input,textarea,select,[contenteditable="true"],.allow-copy,a[href^="tel:"],a[hre
   addEventListener('DOMContentLoaded', draw); setInterval(draw, 1000);
 })();
 </script>
-<script type="importmap">
-{ "imports": {
-  "three": "./vendor/three/build/three.module.min.js",
-  "three/addons/": "./vendor/three/examples/jsm/"
-} }
-</script>
+<!-- ingen importmap: alla 3D-filer anges med direkta sökvägar (fungerar i alla webbläsare) -->
 </head>
 <body>
 <div class="draft-tag" aria-hidden="true">Förhandsvisning · utkast</div>
@@ -2143,7 +2138,7 @@ function webglOK() {
 // Blender-modeller (GLB). Geometrin bakas till världskoordinater och UV vänds tillbaka till three-konvention.
 async function loadGLB(THREE, url, ms = 20000) {
   try {
-    const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+    const { GLTFLoader } = await import('./vendor/three-r170/examples/jsm/loaders/GLTFLoader.js');
     const gltf = await Promise.race([new GLTFLoader().loadAsync(url), new Promise((_, r) => setTimeout(() => r(new Error('timeout')), ms))]);
     const out = {};
     gltf.scene.updateMatrixWorld(true);
@@ -2160,8 +2155,8 @@ async function init() {
   if (!canvas || !webglOK()) { window.__diag?.('hero: ingen WebGL'); return; }
   let THREE, RoomEnvironment;
   try {
-    THREE = await import('three');
-    ({ RoomEnvironment } = await import('three/addons/environments/RoomEnvironment.js'));
+    THREE = await import('./vendor/three-r170/build/three.module.min.js');
+    ({ RoomEnvironment } = await import('./vendor/three-r170/examples/jsm/environments/RoomEnvironment.js'));
   } catch (e) { window.__diag?.('hero: 3D-motorn kunde inte laddas – ' + e.message); return; }
   const gmP = loadGLB(THREE, 'models/hero.glb');
 
@@ -2693,7 +2688,7 @@ init();
 // Blender-modeller (GLB). Geometrin bakas till världskoordinater och UV vänds tillbaka till three-konvention.
 async function loadGLB(THREE, url, ms = 20000) {
   try {
-    const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+    const { GLTFLoader } = await import('./vendor/three-r170/examples/jsm/loaders/GLTFLoader.js');
     const gltf = await Promise.race([new GLTFLoader().loadAsync(url), new Promise((_, r) => setTimeout(() => r(new Error('timeout')), ms))]);
     const out = {};
     gltf.scene.updateMatrixWorld(true);
@@ -2728,9 +2723,9 @@ if (cv && stage) {
 async function boot() {
   let THREE, RoomEnvironment, RoundedBoxGeometry;
   try {
-    THREE = await import('three');
-    ({ RoomEnvironment } = await import('three/addons/environments/RoomEnvironment.js'));
-    ({ RoundedBoxGeometry } = await import('three/addons/geometries/RoundedBoxGeometry.js'));
+    THREE = await import('./vendor/three-r170/build/three.module.min.js');
+    ({ RoomEnvironment } = await import('./vendor/three-r170/examples/jsm/environments/RoomEnvironment.js'));
+    ({ RoundedBoxGeometry } = await import('./vendor/three-r170/examples/jsm/geometries/RoundedBoxGeometry.js'));
   } catch (e) { window.__diag?.('produkter: 3D-motorn kunde inte laddas – ' + e.message); stage.classList.add('no3d'); return; }
   let renderer;
   for (const aa of [true, false]) {
