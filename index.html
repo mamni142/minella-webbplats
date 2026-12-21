@@ -794,7 +794,21 @@ input,textarea,select,[contenteditable="true"],.allow-copy,a[href^="tel:"],a[hre
 @media print{body{display:none!important}}
 
 .draft-tag{position:fixed;left:14px;bottom:14px;z-index:9000;pointer-events:none;padding:6px 12px;border-radius:999px;font:600 .66rem/1 var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--ink);background:rgba(251,184,5,.92);box-shadow:0 6px 18px -8px rgba(0,0,0,.45)}
+
+/* Flaskan syns direkt som bild och tonas sedan över i den levande 3D-flaskan */
+.hero-poster{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none;-webkit-mask-image:radial-gradient(ellipse closest-side,#000 88%,transparent 100%);mask-image:radial-gradient(ellipse closest-side,#000 88%,transparent 100%);animation:posterIn 1s cubic-bezier(.2,.7,.2,1) both;transition:opacity .9s ease}
+@keyframes posterIn{from{opacity:0;transform:translateY(5%) scale(.96)}to{opacity:1;transform:none}}
+.hero-visual.live .hero-poster{opacity:0;animation:none}
+#scene{transition:opacity .9s ease}
+@media (prefers-reduced-motion:reduce){.hero-poster{animation:none}}
 </style>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="preload" href="img/hero-poster.webp" as="image" fetchpriority="high">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/utils/BufferGeometryUtils.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/environments/RoomEnvironment.js" crossorigin>
+<link rel="preload" href="models/hero.glb" as="fetch" crossorigin>
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
@@ -854,6 +868,7 @@ input,textarea,select,[contenteditable="true"],.allow-copy,a[href^="tel:"],a[hre
     </div>
     <div class="hero-visual" aria-hidden="true">
       <div class="hero-glow"></div>
+      <img class="hero-poster" src="img/hero-poster.webp" alt="" width="922" height="1152" decoding="async" fetchpriority="high">
       <canvas id="scene"></canvas>
       <div class="hero-badge"><img src="img/logo.webp" alt="" width="318" height="139"><span>Extra Virgin<br>Ekologisk · 500 ml</span></div>
     </div>
@@ -2127,8 +2142,9 @@ async function init() {
   } catch (e) { console.warn('3D kunde inte laddas – visar statisk bakgrund.', e); return; }
   const gmP = loadGLB(THREE, 'models/hero.glb');
 
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  const CAPTURE = /[?&]poster\b/.test(location.search);   // används bara för att ta fram hero-poster.webp
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance', preserveDrawingBuffer: CAPTURE });
+  renderer.setPixelRatio(CAPTURE ? 2 : Math.min(devicePixelRatio, 2));
   // Adaptiv kvalitet: hinner enheten inte med 60 bilder/s sänks upplösningen stegvis – rörelsen förblir mjuk
   // (sänkningen behålls bara om den faktiskt gav fler bilder/s – annars återställs skärpan och anpassningen avslutas)
   const makeAdapt = (rr, onChange) => { let n = 0, acc = 0, last = 0, done = false, prev = null;
@@ -2535,6 +2551,7 @@ async function init() {
   const clock = new THREE.Clock();
   let raf = 0;
   const SW = 0.38; // flaskans svajtakt – banorna följer samma puls
+  let bHalf = 0, bY0 = 0, bY1 = 1; const _bw = new THREE.Vector3(), _iw = new THREE.Vector3();
   function loop() {
     cancelAnimationFrame(raf);
     if (!visible) return;
@@ -2545,7 +2562,7 @@ async function init() {
     mouse.x += (mouse.tx - mouse.x) * 0.05;
     mouse.y += (mouse.ty - mouse.y) * 0.05;
     const sp = Math.min(1, scrollY / innerHeight);
-    const intro = reduced ? 10 : t;
+    const intro = reduced || SKIP_INTRO ? 10 : t;   // med bilden på plats behövs ingen intro – 3D tar över i viloläge
 
     // Flaskan: stiger upp med ett helt varv, gungar sedan mjukt och vänder etiketten mot muspekaren
     const eb = easeOutCubic(Math.min(1, intro / 1.6));
@@ -2568,11 +2585,31 @@ async function init() {
       r.outer.rotation.z = r.tiltZ - mouse.x * 0.05;
     }
 
+    // Etiketten ska alltid gå att läsa: föremål som passerar framför flaskan glider in "bakom" dess kant
+    world.updateMatrixWorld(); camera.updateMatrixWorld();
+    if (!bHalf && eb >= 1) {
+      const bb = new THREE.Box3().setFromObject(bottle);
+      bHalf = (bb.max.x - bb.min.x) / 2; bY0 = bb.min.y; bY1 = bb.max.y;
+    }
+    if (bHalf) bottle.getWorldPosition(_bw).applyMatrix4(camera.matrixWorldInverse);
     // Objekten poppar ut ur flaskan i tur och ordning och glider ut till sin bana
     for (const it of items) {
       const p = Math.min(1, Math.max(0, (intro - it.delay) / 0.9));
       const e = p < 1 ? easeOutBack(p) : 1;
-      it.mesh.scale.setScalar(it.target * Math.max(0.0001, e));
+      let hide = 1;
+      if (bHalf) {
+        it.mesh.getWorldPosition(_iw);
+        const u = (_iw.y - bY0) / (bY1 - bY0);                       // höjd längs flaskan 0..1
+        _iw.applyMatrix4(camera.matrixWorldInverse);
+        if (_iw.z > _bw.z && u > -.05 && u < 1.05) {                // framför flaskan och i dess höjd
+          const half = (u > .74 ? bHalf * .5 : bHalf) + (it.kind === 'leaf' ? .55 : .28) * it.target / (SIZE.k || 1);
+          const dx = Math.abs(_iw.x / -_iw.z - _bw.x / -_bw.z) * -_bw.z;   // avstånd i sidled i flaskans plan
+          hide = Math.min(1, Math.max(0, (dx - half * .78) / (half * .4)));
+          hide = hide * hide * (3 - 2 * hide);
+        }
+      }
+      it.vis = (it.vis ?? 1) + (hide - (it.vis ?? 1)) * Math.min(1, dt * 14);
+      it.mesh.scale.setScalar(it.target * Math.max(0.0001, e * it.vis));
       it.mesh.position.x = it.R * (0.72 + 0.28 * Math.min(e, 1.1)) * spread;
       if (it.kind === 'olive') {
         it.mesh.rotation.x += it.spin.x * dt * motion;
@@ -2593,12 +2630,21 @@ async function init() {
     world.rotation.y += ((mouse.x * 0.35) - world.rotation.y) * 0.06;
     world.rotation.x += ((0.2 + mouse.y * 0.14 + sp * 0.2) - world.rotation.x) * 0.06;
     camera.position.z = baseZ + sp * 2;
-    adapt();
+    if (!CAPTURE) adapt();
     renderer.render(scene, camera);
   }
+  // Kompilera shaders i förväg så att första bildrutorna inte hackar, och ta sedan över från bilden
+  try { if (renderer.compileAsync) await renderer.compileAsync(scene, camera); } catch (e) {}
   loop();
-  canvas.classList.add('ready');
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    canvas.classList.add('ready');
+    canvas.parentElement.classList.add('live');
+  }));
+  if (CAPTURE) { window.__heroFrame = () => { visible = true; loop(); }; window.__heroCapture = () => { window.__heroFrame(); return canvas.toDataURL('image/png'); }; }
 }
+const posterImg = document.querySelector('.hero-poster');
+const SKIP_INTRO = !!(posterImg && !/[?&]poster\b/.test(location.search));
+if (/[?&]poster\b/.test(location.search) && posterImg) posterImg.remove();
 init();
 </script>
 <script type="module">
