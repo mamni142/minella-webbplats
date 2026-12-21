@@ -800,6 +800,31 @@ input,textarea,select,[contenteditable="true"],.allow-copy,a[href^="tel:"],a[hre
 <link rel="modulepreload" href="vendor/three/examples/jsm/utils/BufferGeometryUtils.js">
 <link rel="modulepreload" href="vendor/three/examples/jsm/environments/RoomEnvironment.js">
 <link rel="preload" href="models/hero.glb" as="fetch" crossorigin>
+<script>
+/* Felsökning: lägg till ?diag i adressen för att se 3D-status (WebGL, grafikkort, laddning, fel) */
+(function () {
+  const on = /[?&]diag\b/.test(location.search), log = [];
+  window.__diag = m => { log.push(Math.round(performance.now()) + ' ms  ' + m); if (on) draw(); };
+  addEventListener('error', e => __diag('FEL: ' + (e.message || (e.target && (e.target.src || e.target.href)) || '?')), true);
+  addEventListener('unhandledrejection', e => __diag('FEL (promise): ' + (e.reason && e.reason.message || e.reason)));
+  if (!on) return;
+  let box;
+  function gl() {
+    try { const c = document.createElement('canvas'), g = c.getContext('webgl2') || c.getContext('webgl');
+      if (!g) return 'WebGL: SAKNAS (hårdvaruacceleration avstängd?)';
+      const d = g.getExtension('WEBGL_debug_renderer_info');
+      return 'WebGL ' + (g instanceof WebGL2RenderingContext ? '2' : '1') + ' · ' + (d ? g.getParameter(d.UNMASKED_RENDERER_WEBGL) : g.getParameter(g.RENDERER));
+    } catch (e) { return 'WebGL-fel: ' + e.message; }
+  }
+  const info = () => { const h = document.querySelector('.hero-visual'), a = document.querySelector('.ap-stage');
+    const R = performance.getEntriesByType('resource').filter(r => /\.glb|vendor\/three/.test(r.name)).map(r => r.name.split('/').pop() + ' ' + Math.round(r.duration) + ' ms');
+    return [navigator.userAgent, gl(), 'Hero: ' + (h && h.className), 'Produkter: ' + (a && a.className), 'Hämtat: ' + (R.join(', ') || '–')]; };
+  function draw() { if (!document.body) return; if (!box) { box = document.createElement('pre'); box.className = 'allow-copy';
+      box.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;z-index:99999;max-height:45vh;overflow:auto;margin:0;padding:12px;font:12px/1.45 monospace;white-space:pre-wrap;background:rgba(0,0,0,.88);color:#c9f7a6;border-radius:10px;user-select:text'; document.body.appendChild(box); }
+    box.textContent = info().concat(log).join('\n'); }
+  addEventListener('DOMContentLoaded', draw); setInterval(draw, 1000);
+})();
+</script>
 <script type="importmap">
 { "imports": {
   "three": "./vendor/three/build/three.module.min.js",
@@ -1279,9 +1304,9 @@ input,textarea,select,[contenteditable="true"],.allow-copy,a[href^="tel:"],a[hre
 
   requestAnimationFrame(() => document.body.classList.add('loaded'));
   // Bilder längre ner hämtas i bakgrunden direkt efter att sidan laddat – de är klara innan man scrollat dit
-  const eagerImgs = () => setTimeout(() => {
-    document.querySelectorAll('img[loading="lazy"]').forEach((im, i) => setTimeout(() => { im.loading = 'eager'; }, i * 40));
-  }, 300);
+  const eagerImgs = () => setTimeout(() => {   // efter att 3D hunnit hämta sina modeller
+    document.querySelectorAll('img[loading="lazy"]').forEach((im, i) => setTimeout(() => { im.loading = 'eager'; }, i * 60));
+  }, 2500);
   if (document.readyState === 'complete') eagerImgs(); else addEventListener('load', eagerImgs, { once: true });
   $('#year').textContent = new Date().getFullYear();
 
@@ -2129,19 +2154,24 @@ async function loadGLB(THREE, url, ms = 20000) {
       g.computeBoundingSphere(); g.computeBoundingBox(); out[o.name] = g;
     });
     return out;
-  } catch (e) { console.info('Blender-modell kunde inte laddas – använder inbyggd geometri:', url); return null; }
+  } catch (e) { window.__diag?.('modell misslyckades: ' + url + ' – ' + (e && e.message)); return null; }
 }
 async function init() {
-  if (!canvas || !webglOK()) return;
+  if (!canvas || !webglOK()) { window.__diag?.('hero: ingen WebGL'); return; }
   let THREE, RoomEnvironment;
   try {
     THREE = await import('three');
     ({ RoomEnvironment } = await import('three/addons/environments/RoomEnvironment.js'));
-  } catch (e) { console.warn('3D kunde inte laddas – visar statisk bakgrund.', e); return; }
+  } catch (e) { window.__diag?.('hero: 3D-motorn kunde inte laddas – ' + e.message); return; }
   const gmP = loadGLB(THREE, 'models/hero.glb');
 
   const CAPTURE = /[?&]poster\b/.test(location.search);   // används bara för att ta fram hero-poster.webp
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance', preserveDrawingBuffer: CAPTURE });
+  let renderer;
+  for (const opt of [{ antialias: true, powerPreference: 'high-performance' }, { antialias: true }, { antialias: false }]) {
+    try { renderer = new THREE.WebGLRenderer({ canvas, alpha: true, preserveDrawingBuffer: CAPTURE, ...opt }); break; }
+    catch (e) { window.__diag?.('hero renderer: ' + e.message); }
+  }
+  if (!renderer) return;
   renderer.setPixelRatio(CAPTURE ? 2 : Math.min(devicePixelRatio, 2));
   // Adaptiv kvalitet: hinner enheten inte med 60 bilder/s sänks upplösningen stegvis – rörelsen förblir mjuk
   // (sänkningen behålls bara om den faktiskt gav fler bilder/s – annars återställs skärpan och anpassningen avslutas)
@@ -2644,7 +2674,7 @@ async function init() {
     if (!a || a.playState === 'finished') return res();
     a.finished.then(res, res); setTimeout(res, 900);
   });
-  started = true;
+  started = true; window.__diag?.('hero: 3D startad');
   loop();
   requestAnimationFrame(() => requestAnimationFrame(() => {
     canvas.classList.add('ready');
@@ -2674,7 +2704,7 @@ async function loadGLB(THREE, url, ms = 20000) {
       g.computeBoundingSphere(); g.computeBoundingBox(); out[o.name] = g;
     });
     return out;
-  } catch (e) { console.info('Blender-modell kunde inte laddas – använder inbyggd geometri:', url); return null; }
+  } catch (e) { window.__diag?.('modell misslyckades: ' + url + ' – ' + (e && e.message)); return null; }
 }
 
 const cv = document.getElementById('apCanvas');
@@ -2701,10 +2731,13 @@ async function boot() {
     THREE = await import('three');
     ({ RoomEnvironment } = await import('three/addons/environments/RoomEnvironment.js'));
     ({ RoundedBoxGeometry } = await import('three/addons/geometries/RoundedBoxGeometry.js'));
-  } catch (e) { console.warn('3D-visningen kunde inte laddas – visar foto.', e); return; }
+  } catch (e) { window.__diag?.('produkter: 3D-motorn kunde inte laddas – ' + e.message); stage.classList.add('no3d'); return; }
   let renderer;
-  try { renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true }); }
-  catch (e) { return; }
+  for (const aa of [true, false]) {
+    try { renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: aa, alpha: true }); break; }
+    catch (e) { window.__diag?.('produkt renderer: ' + e.message); }
+  }
+  if (!renderer) { stage.classList.add('no3d'); return; }
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   // Adaptiv kvalitet: hinner enheten inte med 60 bilder/s sänks upplösningen stegvis – rörelsen förblir mjuk
   // (sänkningen behålls bara om den faktiskt gav fler bilder/s – annars återställs skärpan och anpassningen avslutas)
@@ -3103,7 +3136,7 @@ async function boot() {
       if (next) { holder.remove(next); }
       next = obj; t0 = performance.now(); next.scale.setScalar(.001); holder.add(next);
       yaw = 0; vy = 0; pitch = 0;
-      stage.classList.add('is3d');
+      stage.classList.add('is3d'); window.__diag?.('produkter: 3D visas (' + s + ')');
       return;
     }
   }
@@ -3111,7 +3144,8 @@ async function boot() {
   // förladda alla förpackningars etiketter och 3D-modeller i bakgrunden – byte av produkt blir direkt
   (async () => {
     const skus = (window.__apSkus || []).filter(k => k !== stage.dataset.sku);
-    await new Promise(r => setTimeout(r, 400));
+    // vänta tills första förpackningen visas i 3D, så den inte behöver dela bandbredd
+    for (let i = 0; i < 60 && !stage.classList.contains('is3d'); i++) await new Promise(r => setTimeout(r, 250));
     for (const k of skus) {
       const sh = SHAPE(k);
       try { await Promise.all([loadImg(k), sh.t === 'bottle' ? glb(`models/ap/bottle-${k}.glb`) : glb(glbURL(k, sh))]); } catch (e) {}
