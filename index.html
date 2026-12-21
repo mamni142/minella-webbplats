@@ -796,9 +796,10 @@ input,textarea,select,[contenteditable="true"],.allow-copy,a[href^="tel:"],a[hre
 .draft-tag{position:fixed;left:14px;bottom:14px;z-index:9000;pointer-events:none;padding:6px 12px;border-radius:999px;font:600 .66rem/1 var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--ink);background:rgba(251,184,5,.92);box-shadow:0 6px 18px -8px rgba(0,0,0,.45)}
 
 /* Flaskan syns direkt som bild och tonas sedan över i den levande 3D-flaskan */
-.hero-poster{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none;-webkit-mask-image:radial-gradient(ellipse closest-side,#000 88%,transparent 100%);mask-image:radial-gradient(ellipse closest-side,#000 88%,transparent 100%);animation:posterIn 1s cubic-bezier(.2,.7,.2,1) both;transition:opacity .9s ease}
-@keyframes posterIn{from{opacity:0;transform:translateY(5%) scale(.96)}to{opacity:1;transform:none}}
-.hero-visual.live .hero-poster{opacity:0;animation:none}
+.hero-poster{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none;-webkit-mask-image:radial-gradient(ellipse closest-side,#000 88%,transparent 100%);mask-image:radial-gradient(ellipse closest-side,#000 88%,transparent 100%);transform-origin:50% 60%;animation:posterIn 1.3s cubic-bezier(.16,.84,.24,1) both,posterFloat 7s 1.3s ease-in-out infinite;transition:opacity .6s ease}
+@keyframes posterIn{from{opacity:0;transform:translateY(14%) scale(.9) rotate(-4deg);filter:blur(6px)}to{opacity:1;transform:none;filter:none}}
+@keyframes posterFloat{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-1.6%) rotate(.8deg)}}
+.hero-visual.live .hero-poster{opacity:0}
 #scene{transition:opacity .9s ease}
 @media (prefers-reduced-motion:reduce){.hero-poster{animation:none}}
 </style>
@@ -2551,10 +2552,11 @@ async function init() {
   const clock = new THREE.Clock();
   let raf = 0;
   const SW = 0.38; // flaskans svajtakt – banorna följer samma puls
+  let started = false;
   let bHalf = 0, bY0 = 0, bY1 = 1; const _bw = new THREE.Vector3(), _iw = new THREE.Vector3();
   function loop() {
     cancelAnimationFrame(raf);
-    if (!visible) return;
+    if (!visible || !started) return;
     raf = requestAnimationFrame(loop);
     const dt = Math.min(clock.getDelta(), 0.05);
     const t = clock.elapsedTime;
@@ -2562,15 +2564,17 @@ async function init() {
     mouse.x += (mouse.tx - mouse.x) * 0.05;
     mouse.y += (mouse.ty - mouse.y) * 0.05;
     const sp = Math.min(1, scrollY / innerHeight);
-    const intro = reduced || SKIP_INTRO ? 10 : t;   // med bilden på plats behövs ingen intro – 3D tar över i viloläge
+    const intro = reduced ? 10 : t;
 
     // Flaskan: stiger upp med ett helt varv, gungar sedan mjukt och vänder etiketten mot muspekaren
+    // Med bilden på plats står flaskan redan där den ska – den tar över med ett mjukt helt varv i stället för att stiga upp
     const eb = easeOutCubic(Math.min(1, intro / 1.6));
+    const q = Math.min(1, intro / 2.2), spinE = q < .5 ? 4 * q * q * q : 1 - Math.pow(-2 * q + 2, 3) / 2;
     const bob = Math.sin(t * 0.9) * 0.07 * motion;
-    const rise = (1 - eb) * -1.6;
+    const rise = POSTER ? 0 : (1 - eb) * -1.6;
     bottle.position.y = rise + bob;
-    bottle.scale.setScalar(0.82 + 0.18 * eb);
-    spinner.rotation.y = (1 - eb) * -Math.PI * 2 + Math.sin(t * SW) * 0.45 * motion + mouse.x * 0.35;
+    bottle.scale.setScalar(POSTER ? 1 : 0.82 + 0.18 * eb);
+    spinner.rotation.y = (POSTER ? (1 - spinE) : (1 - eb)) * -Math.PI * 2 + Math.sin(t * SW) * 0.45 * motion + mouse.x * 0.35;
     shadow.material.opacity = eb * (1 - bob * 2.2);
     shadow.scale.setScalar(1 - bob * 0.8);
     pMat.opacity = 0.75 * easeOutCubic(Math.min(1, Math.max(0, (intro - 0.8) / 1.2)));
@@ -2634,16 +2638,20 @@ async function init() {
     renderer.render(scene, camera);
   }
   // Kompilera shaders i förväg så att första bildrutorna inte hackar, och ta sedan över från bilden
-  try { if (renderer.compileAsync) await renderer.compileAsync(scene, camera); } catch (e) {}
+  // (vissa grafikdrivrutiner blir aldrig klara med compileAsync – efter 1,2 s startar vi ändå)
+  try { if (renderer.compileAsync) await Promise.race([renderer.compileAsync(scene, camera), new Promise(r => setTimeout(r, 1200))]); } catch (e) {}
+  // Låt bildens entré bli klar först, sedan tar 3D-flaskan över med sitt varv och oliverna poppar ut
+  if (POSTER && !reduced) await new Promise(r => setTimeout(r, Math.max(0, 1250 - performance.now())));
+  started = true;
   loop();
   requestAnimationFrame(() => requestAnimationFrame(() => {
     canvas.classList.add('ready');
     canvas.parentElement.classList.add('live');
   }));
-  if (CAPTURE) { window.__heroFrame = () => { visible = true; loop(); }; window.__heroCapture = () => { window.__heroFrame(); return canvas.toDataURL('image/png'); }; }
+  if (CAPTURE) { window.__heroFrame = () => { visible = true; started = true; loop(); }; window.__heroCapture = () => { window.__heroFrame(); return canvas.toDataURL('image/png'); }; }
 }
 const posterImg = document.querySelector('.hero-poster');
-const SKIP_INTRO = !!(posterImg && !/[?&]poster\b/.test(location.search));
+const POSTER = !!(posterImg && !/[?&]poster\b/.test(location.search));
 if (/[?&]poster\b/.test(location.search) && posterImg) posterImg.remove();
 init();
 </script>
